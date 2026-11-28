@@ -27,6 +27,11 @@ const swap = (file, from, to) => {
   writeFileSync(p, s.split(from).join(to));
 };
 
+// No page zoom in the app: iOS zooms in when a text field under 16px gets focus and doesn't
+// zoom back out, which pushed the layout into the screen edges. (Leaflet does its own pinch.)
+swap("index.html", 'content="width=device-width, initial-scale=1, viewport-fit=cover"',
+  'content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"');
+
 // supabase-js: the UMD build sets window.supabase.
 swap("app.js",
   'import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";',

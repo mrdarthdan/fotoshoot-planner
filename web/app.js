@@ -8,6 +8,7 @@ const sb = createClient("https://htkbjbfjipbrzidnafrs.supabase.co", "sb_publisha
 
 // The iPhone app (Capacitor) loads these same files from inside the app.
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+if (NATIVE) document.documentElement.classList.add("native"); // app-only layout in styles.css
 // OpenStreetMap's tile servers want a web page as the referrer, which the app can't send,
 // so the app uses CARTO's OpenStreetMap-based tiles for the street map.
 const STREET_TILES = NATIVE
