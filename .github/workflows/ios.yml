@@ -9,6 +9,9 @@ on:
     paths-ignore: ['README.md']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ios:
     runs-on: macos-15
@@ -71,3 +74,14 @@ jobs:
           name: shoot-planner-ios
           path: out/ShootPlanner.ipa
           retention-days: 30
+
+      # A plain .ipa at a fixed link (artifact downloads are zipped, which AltStore can't open):
+      # https://github.com/${{ github.repository }}/releases/download/ios-latest/ShootPlanner.ipa
+      - name: Publish the .ipa to the ios-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view ios-latest >/dev/null 2>&1 || gh release create ios-latest --title "Latest iPhone build" --notes "Unsigned build for AltStore or Sideloadly. Replaced by every build of main." --prerelease
+          gh release upload ios-latest out/ShootPlanner.ipa --clobber
