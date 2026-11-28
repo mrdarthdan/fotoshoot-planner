@@ -1,0 +1,22 @@
+{
+  "name": "shoot-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shoot Planner: desert landscape shoot planning (spots, go/no-go light scores, outings). Web app on vPages plus an iPhone app.",
+  "type": "module",
+  "scripts": {
+    "build:www": "node scripts/build-www.mjs",
+    "ios:sync": "npm run build:www && npx cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0",
+    "@supabase/supabase-js": "^2.0.0",
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.0",
+    "@capacitor/cli": "^7.0.0"
+  }
+}

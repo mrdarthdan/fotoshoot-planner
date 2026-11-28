@@ -6,6 +6,14 @@ const sb = createClient("https://htkbjbfjipbrzidnafrs.supabase.co", "sb_publisha
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "shootplanner-auth" }
 });
 
+// The iPhone app (Capacitor) loads these same files from inside the app.
+const NATIVE = !!window.Capacitor?.isNativePlatform?.();
+// OpenStreetMap's tile servers want a web page as the referrer, which the app can't send,
+// so the app uses CARTO's OpenStreetMap-based tiles for the street map.
+const STREET_TILES = NATIVE
+  ? ["https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", "© OpenStreetMap © CARTO"]
+  : ["https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap"];
+
 const STORE_NEW_PRODUCT = "https://dancrowder.blog/wp-admin/post-new.php?post_type=product";
 const SESSIONS = { sunrise: "Sunrise", sunset: "Sunset", blue: "Blue hour", night: "Night sky" };
 const KINDS = { landscape: "#e3894b", wildlife: "#8fbf7a", urban: "#7fa8c9", architecture: "#c9a37f", night: "#a48fe0" };
@@ -83,12 +91,27 @@ async function loadAll(quiet) {
   ]);
   if (member === false) { await sb.auth.signOut(); renderLogin("This account doesn't have access to the shoot planner."); return; }
   const err = sp.error || ou.error;
-  if (err) { renderLogin("Couldn't load: " + err.message); return; }
-  state.spots = sp.data; state.outings = ou.data; state.packing = st.data?.packing_template || [];
+  if (err) {
+    // No signal (out at a spot): show the last copy saved on this device.
+    const c = readJSON("cache");
+    if (c?.spots) {
+      state.spots = c.spots; state.outings = c.outings || []; state.packing = c.packing || []; state.offlineAt = c.at;
+      document.getElementById("tabs").hidden = false;
+      render(); loadWeather();
+      toast(`Offline: showing your spots and outings from ${new Date(c.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`);
+      return;
+    }
+    renderLogin("Couldn't load: " + err.message); return;
+  }
+  state.spots = sp.data; state.outings = ou.data; state.packing = st.data?.packing_template || []; state.offlineAt = null;
+  saveCache();
   document.getElementById("tabs").hidden = false;
   render();
   loadWeather();
 }
+
+// Last good copy of spots, outings and the forecast, for when there's no signal.
+function saveCache() { ls("cache", JSON.stringify({ at: Date.now(), spots: state.spots, outings: state.outings, packing: state.packing })); }
 
 async function loadWeather(force) {
   const pts = pointsToWatch();
@@ -103,7 +126,14 @@ async function loadWeather(force) {
     let j = await r.json(); if (!Array.isArray(j)) j = [j];
     state.wx = {}; pts.forEach((s, i) => state.wx[s.id] = j[i]);
     state.wxAt = Date.now();
-  } catch (e) { toast("Couldn't load the forecast"); }
+    ls("wxcache", JSON.stringify({ at: state.wxAt, wx: state.wx }));
+  } catch (e) {
+    const c = readJSON("wxcache");
+    if (!state.wx && c?.wx && Date.now() - c.at < 7 * 864e5) {
+      state.wx = c.wx; state.wxAt = c.at;
+      toast(`Offline: forecast from ${new Date(c.at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}`);
+    } else toast("Couldn't load the forecast");
+  }
   loadAlerts();
   if (state.tab === "outlook") render();
 }
@@ -198,6 +228,19 @@ function render() {
   if (state.tab === "outlook") renderOutlook();
   else if (state.tab === "spots") renderSpots();
   else renderOutings();
+  afterChange();
+}
+
+// Every change ends in render(): keep the offline copy current and, in the iPhone app,
+// the outing reminders in step with the planned outings.
+let lastSynced = "";
+function afterChange() {
+  if (!state.user || state.offlineAt) return;
+  saveCache();
+  const key = JSON.stringify([state.spots.map(s => [s.id, s.name, s.lat, s.lng]), state.outings.map(o => [o.id, o.date, o.session, o.status, o.spot_id])]);
+  if (key === lastSynced) return;
+  lastSynced = key;
+  if (NATIVE) import("./native.js").then(m => m.syncReminders(state.outings, state.spots)).catch(e => console.warn("reminders", e));
 }
 
 function header(title, right = "") {
@@ -301,7 +344,7 @@ function initMap() {
   if (!window.L) { document.getElementById("map").innerHTML = `<div class="empty">Map didn't load.</div>`; return; }
   const L = window.L;
   const map = L.map("map", { zoomControl: true });
-  const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" });
+  const street = L.tileLayer(STREET_TILES[0], { maxZoom: 19, attribution: STREET_TILES[1] });
   const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" });
   const topo = L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenTopoMap" });
   (ls("base") === "sat" ? sat : ls("base") === "topo" ? topo : street).addTo(map);
@@ -592,7 +635,7 @@ function openLocation() {
   if (window.L) {
     const L = window.L;
     pm = L.map("pickMap").setView([near.lat, near.lng], 10);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(pm);
+    L.tileLayer(STREET_TILES[0], { maxZoom: 19, attribution: STREET_TILES[1] }).addTo(pm);
     let mk = null;
     pm.on("click", e => {
       pick = e.latlng;

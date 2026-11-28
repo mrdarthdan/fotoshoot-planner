@@ -1,0 +1,14 @@
+{
+  "appId": "com.crowder.shootplanner",
+  "appName": "Shoot Planner",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#151311"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#e3894b"
+    }
+  }
+}

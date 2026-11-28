@@ -1,0 +1,73 @@
+name: Build iOS app
+
+# Builds an unsigned Shoot Planner .ipa. Download it from the run's artifacts and install it
+# with Sideloadly or AltStore, which sign it with your Apple ID.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install JS dependencies
+        run: npm install
+
+      - name: Build the web app for the phone (www/)
+        run: npm run build:www
+
+      # The Xcode project is generated fresh each run (ios/ is not committed).
+      - name: Create the iOS project
+        run: npx cap add ios --packagemanager SPM
+
+      - name: App icon and launch screen
+        run: npx capacitor-assets generate --ios --assetPath assets
+
+      - name: Info.plist (location prompt text, app name)
+        run: |
+          set -euo pipefail
+          plist=ios/App/App/Info.plist
+          pb() { /usr/libexec/PlistBuddy -c "$1" "$plist"; }
+          pb "Delete :NSLocationWhenInUseUsageDescription" 2>/dev/null || true
+          pb "Add :NSLocationWhenInUseUsageDescription string Shoot Planner uses your location to plan from where you are and to save a new spot where you're standing."
+          pb "Set :CFBundleDisplayName Shoot Planner"
+          pb "Delete :ITSAppUsesNonExemptEncryption" 2>/dev/null || true
+          pb "Add :ITSAppUsesNonExemptEncryption bool false"
+          plutil -p "$plist" | grep -E "NSLocation|CFBundleDisplayName|CFBundleIdentifier" || true
+
+      - name: Sync web files and plugins into the iOS project
+        run: npx cap sync ios
+
+      - name: Build (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 40
+
+      - name: Package the .ipa
+        run: |
+          set -euo pipefail
+          app=$(find build/App.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -type d -print -quit)
+          [ -n "$app" ] || { echo "::error::No app in the archive."; find build -maxdepth 4; exit 1; }
+          rm -rf pkg out && mkdir -p pkg/Payload out
+          cp -R "$app" pkg/Payload/
+          [ -f "pkg/Payload/$(basename "$app")/public/index.html" ] || { echo "::error::The web files are missing from the app."; exit 1; }
+          (cd pkg && zip -qry ../out/ShootPlanner.ipa Payload)
+          ls -lh out/ShootPlanner.ipa
+
+      - name: Upload the .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: shoot-planner-ios
+          path: out/ShootPlanner.ipa
+          retention-days: 30
