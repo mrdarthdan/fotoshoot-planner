@@ -37,12 +37,12 @@ jobs:
           set -euo pipefail
           plist=ios/App/App/Info.plist
           pb() { /usr/libexec/PlistBuddy -c "$1" "$plist"; }
-          pb "Delete :NSLocationWhenInUseUsageDescription" 2>/dev/null || true
-          pb "Add :NSLocationWhenInUseUsageDescription string Shoot Planner uses your location to plan from where you are and to save a new spot where you're standing."
+          plutil -replace NSLocationWhenInUseUsageDescription -string "Shoot Planner uses your location to plan from where you are and to save a new spot where you are standing." "$plist"
           pb "Set :CFBundleDisplayName Shoot Planner"
           pb "Delete :ITSAppUsesNonExemptEncryption" 2>/dev/null || true
           pb "Add :ITSAppUsesNonExemptEncryption bool false"
-          plutil -p "$plist" | grep -E "NSLocation|CFBundleDisplayName|CFBundleIdentifier" || true
+          plutil -p "$plist" | grep -E "NSLocation|CFBundleDisplayName|ITSAppUses" || true
+          plutil -extract NSLocationWhenInUseUsageDescription raw "$plist" >/dev/null || { echo "::error::Info.plist has no location prompt text."; exit 1; }
 
       - name: Sync web files and plugins into the iOS project
         run: npx cap sync ios
