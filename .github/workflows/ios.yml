@@ -27,7 +27,7 @@ jobs:
 
       # The Xcode project is generated fresh each run (ios/ is not committed).
       - name: Create the iOS project
-        run: npx cap add ios --packagemanager SPM
+        run: npx cap add ios
 
       - name: App icon and launch screen
         run: npx capacitor-assets generate --ios --assetPath assets
@@ -50,7 +50,7 @@ jobs:
       - name: Build (unsigned)
         run: |
           set -euo pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive archive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -n 40
 
