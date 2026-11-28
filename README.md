@@ -13,6 +13,7 @@ What the app adds to the web version:
 
 - **Works offline.** The supporting libraries are built in, and your spots, outings and the last forecast are kept on the phone, so the app opens with no signal at a spot. Map tiles still need a connection.
 - **Outing reminders.** Each planned outing gets a notification an hour before its light starts (blue hour before sunrise, golden hour before sunset, blue hour, or the Milky Way window), for example "Sunset at Lost Dutchman · Golden hour starts 5:02 PM". iOS asks once for permission. Marking an outing done or scrubbed, or deleting it, removes its reminder. (`web/native.js`)
+- **Opens from other apps.** The app answers `shootplanner://` links, which Crowder Desk's Shoot Planner card uses to open it.
 - **Location.** "Use my location" and the locate button use the phone's GPS (iOS asks once).
 - The street map uses Esri's World Street Map in the app (the same tile service as the Satellite layer), because OpenStreetMap's own tile servers want a web page as the referrer and CARTO wants an API key.
 

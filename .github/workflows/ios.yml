@@ -44,7 +44,14 @@ jobs:
           pb "Set :CFBundleDisplayName Shoot Planner"
           pb "Delete :ITSAppUsesNonExemptEncryption" 2>/dev/null || true
           pb "Add :ITSAppUsesNonExemptEncryption bool false"
-          plutil -p "$plist" | grep -E "NSLocation|CFBundleDisplayName|ITSAppUses" || true
+          # shootplanner:// opens the app (Crowder Desk's Shoot Planner card uses it).
+          pb "Delete :CFBundleURLTypes" 2>/dev/null || true
+          pb "Add :CFBundleURLTypes array"
+          pb "Add :CFBundleURLTypes:0 dict"
+          pb "Add :CFBundleURLTypes:0:CFBundleURLName string com.crowder.shootplanner"
+          pb "Add :CFBundleURLTypes:0:CFBundleURLSchemes array"
+          pb "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string shootplanner"
+          plutil -p "$plist" | grep -E "NSLocation|CFBundleDisplayName|ITSAppUses|shootplanner" || true
           plutil -extract NSLocationWhenInUseUsageDescription raw "$plist" >/dev/null || { echo "::error::Info.plist has no location prompt text."; exit 1; }
 
       - name: Sync web files and plugins into the iOS project
