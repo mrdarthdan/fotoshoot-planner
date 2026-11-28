@@ -64,6 +64,15 @@ jobs:
           [ -n "$app" ] || { echo "::error::No app in the archive."; find build -maxdepth 4; exit 1; }
           rm -rf pkg out && mkdir -p pkg/Payload out
           cp -R "$app" pkg/Payload/
+          # AltStore reads the app's entitlements from its code signature, so give it a placeholder
+          # (ad-hoc) signature; AltStore re-signs it with your Apple ID when it installs.
+          a="pkg/Payload/$(basename "$app")"
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict><key>get-task-allow</key><true/></dict></plist>' > /tmp/app.entitlements
+          plutil -lint /tmp/app.entitlements
+          if [ -d "$a/Frameworks" ]; then find "$a/Frameworks" -maxdepth 1 \( -name '*.dylib' -o -name '*.framework' \) -exec codesign -f -s - {} \; ; fi
+          codesign -f -s - --entitlements /tmp/app.entitlements "$a"
+          codesign -d --entitlements - --xml "$a" | plutil -p -
+          codesign --verify --deep "$a"
           [ -f "pkg/Payload/$(basename "$app")/public/index.html" ] || { echo "::error::The web files are missing from the app."; exit 1; }
           (cd pkg && zip -qry ../out/ShootPlanner.ipa Payload)
           ls -lh out/ShootPlanner.ipa
