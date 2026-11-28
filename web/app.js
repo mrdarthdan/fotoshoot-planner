@@ -9,10 +9,11 @@ const sb = createClient("https://htkbjbfjipbrzidnafrs.supabase.co", "sb_publisha
 // The iPhone app (Capacitor) loads these same files from inside the app.
 const NATIVE = !!window.Capacitor?.isNativePlatform?.();
 if (NATIVE) document.documentElement.classList.add("native"); // app-only layout in styles.css
-// OpenStreetMap's tile servers want a web page as the referrer, which the app can't send,
-// so the app uses CARTO's OpenStreetMap-based tiles for the street map.
+// OpenStreetMap's tile servers want a web page as the referrer, which the app can't send
+// (and CARTO wants an API key without one), so the app's street map uses Esri's World
+// Street Map, from the same tile service as the Satellite layer.
 const STREET_TILES = NATIVE
-  ? ["https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", "© OpenStreetMap © CARTO"]
+  ? ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", "Tiles © Esri"]
   : ["https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap"];
 
 const STORE_NEW_PRODUCT = "https://dancrowder.blog/wp-admin/post-new.php?post_type=product";

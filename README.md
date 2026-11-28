@@ -14,7 +14,7 @@ What the app adds to the web version:
 - **Works offline.** The supporting libraries are built in, and your spots, outings and the last forecast are kept on the phone, so the app opens with no signal at a spot. Map tiles still need a connection.
 - **Outing reminders.** Each planned outing gets a notification an hour before its light starts (blue hour before sunrise, golden hour before sunset, blue hour, or the Milky Way window), for example "Sunset at Lost Dutchman · Golden hour starts 5:02 PM". iOS asks once for permission. Marking an outing done or scrubbed, or deleting it, removes its reminder. (`web/native.js`)
 - **Location.** "Use my location" and the locate button use the phone's GPS (iOS asks once).
-- The street map uses CARTO's OpenStreetMap tiles in the app, because OpenStreetMap's own tile servers want a web page as the referrer.
+- The street map uses Esri's World Street Map in the app (the same tile service as the Satellite layer), because OpenStreetMap's own tile servers want a web page as the referrer and CARTO wants an API key.
 
 How the build works: `scripts/build-www.mjs` copies `web/` to `www/`, swaps the CDN copies of supabase-js and Leaflet for local ones from `node_modules`, and adds the Capacitor and notification plugin scripts. The workflow then creates the iOS project (`npx cap add ios`), generates the icon and launch screen from `assets/`, sets the location prompt text, syncs, and builds an unsigned archive with `xcodebuild`.
 
