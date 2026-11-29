@@ -126,3 +126,10 @@ html.native .tabs svg{width:21px;height:21px}
 html.native .tabs button{font-size:11.5px}
 html.native .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 html.native .login{margin-left:20px;margin-right:20px}
+
+/* Moon picture (moon.js) */
+.moonbtn{background:none;border:0;padding:0;margin:0;cursor:pointer;line-height:0;border-radius:50%;flex:none}
+.moonbtn:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.moonpic{display:block;filter:drop-shadow(0 0 6px rgba(244,236,214,.18))}
+.sky .cell .moonval{display:flex;align-items:center;gap:8px;margin:2px 0}
+.moonrow{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;background:var(--panel2);border-radius:12px}
