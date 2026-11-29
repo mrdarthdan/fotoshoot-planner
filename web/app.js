@@ -1,6 +1,7 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import * as Sky from "./sky.js";
 import * as Geo from "./geo.js";
+import * as Moon from "./moon.js";
 
 const sb = createClient("https://htkbjbfjipbrzidnafrs.supabase.co", "sb_publishable_XhiTniGMnL449MnIPNAGtw_7Hvi_T9i", {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: "shootplanner-auth" }
@@ -289,7 +290,7 @@ function renderOutlook() {
       <div class="cell"><div class="lbl">Sunrise</div><div class="val">${tm(t.sunrise)}</div><div class="sub">Golden until ${tm(t.goldenHourEnd)} · ${Sky.dirName(srAz)}</div></div>
       <div class="cell"><div class="lbl">Sunset</div><div class="val">${tm(t.sunset)}</div><div class="sub">Golden from ${tm(t.goldenHour)} · ${Sky.dirName(ssAz)}</div></div>
       <div class="cell"><div class="lbl">Blue hour</div><div class="val">${tm(t.blueDuskStart)}</div><div class="sub">to ${tm(t.blueDuskEnd)} · AM ${tm(t.blueDawnStart)}</div></div>
-      <div class="cell"><div class="lbl">Moon</div><div class="val">${Math.round(moon.fraction * 100)}%</div><div class="sub">${Sky.moonPhaseName(moon.phase)}${mw ? ` · core ${tm(mw.start)}–${tm(mw.end)}` : ""}</div></div>
+      <div class="cell"><div class="lbl">Moon</div><div class="val moonval">${moonButton(moon.phase, 34, home.lat < 0)}<span>${Math.round(moon.fraction * 100)}%</span></div><div class="sub"><span data-moonname>${Sky.moonPhaseName(moon.phase)}</span>${mw ? ` · core ${tm(mw.start)}–${tm(mw.end)}` : ""}</div></div>
     </div>
     <div class="small muted" style="margin-top:6px">Times for ${esc(home.name)} on ${fmtDate(ds, { weekday: "long", month: "long", day: "numeric" })}.</div>
     ${allAlerts.length ? `<div class="alertbox"><b>Weather alerts:</b> ${allAlerts.map(esc).join(" · ")}</div>` : ""}
@@ -298,6 +299,11 @@ function renderOutlook() {
     <h2>${here ? `At ${esc(here.name)}, ` : "Best bets, "}${state.day === 0 ? "today" : fmtDate(ds)}</h2>
     ${bets}
   </div>`;
+}
+
+// The moon as it should look, as a button: tapping it plays a lunar cycle that lands on this phase.
+function moonButton(phase, size, south) {
+  return `<button type="button" class="moonbtn" data-moonplay="${phase}" title="Tap to play the moon's cycle">${Moon.moonSvg(phase, { size, south, title: Sky.moonPhaseName(phase) })}</button>`;
 }
 
 function betCard(p) {
@@ -513,6 +519,14 @@ function renderOutings() {
     ${past.length ? `<h2>Past</h2>${past.map(card).join("")}` : ""}</div>`;
 }
 
+// Moon on the night of the outing (the same moment the night score uses).
+function outingMoon(o, s) {
+  const m = Sky.moonIllumination(new Date(noonOf(o.date).valueOf() + 12 * 36e5));
+  const pct = Math.round(m.fraction * 100);
+  const hint = o.session === "night" ? (m.fraction > 0.5 ? " · bright: washes out the Milky Way" : m.fraction < 0.25 ? " · dark sky" : "") : "";
+  return `<div class="moonrow">${moonButton(m.phase, 44, s ? s.lat < 0 : false)}<div><div class="small"><b>Moon ${pct}%</b> · <span data-moonname>${Sky.moonPhaseName(m.phase)}</span></div><div class="small muted">How it should look that night${hint}</div></div></div>`;
+}
+
 function openOuting(id) {
   const o = state.outings.find(x => x.id === id); if (!o) return;
   const s = state.spots.find(x => x.id === o.spot_id);
@@ -522,6 +536,7 @@ function openOuting(id) {
   $dlg.innerHTML = `<form method="dialog" id="outForm">
     <h3>${esc(s?.name || "Outing")}</h3>
     <div class="small muted">${fmtDate(o.date, { weekday: "long", month: "long", day: "numeric" })} · ${SESSIONS[o.session] || o.session}${p ? ` · ${tm(p.window[0])}–${tm(p.window[1])}` : ""}</div>
+    ${outingMoon(o, s)}
     ${p && p.score != null ? `<div class="small" style="margin-top:6px">Latest forecast: <b>${p.score} (${Sky.verdict(p.score).label})</b>. ${esc(p.reasons.join(". "))}${p.facing ? ". " + esc(p.facing) : ""}</div>` : ""}
     ${p && p.warn.length ? `<div class="alertbox">${p.warn.map(esc).join(" · ")}</div>` : ""}
     ${s?.access_notes ? `<div class="small muted" style="margin-top:6px">Access: ${esc(s.access_notes)}</div>` : ""}
@@ -688,6 +703,13 @@ document.addEventListener("click", e => {
   const day = el.closest("[data-day]"); if (day) { state.day = +day.dataset.day; render(); return; }
   const plan = el.closest("[data-plan]");
   if (plan) { const [sid, d, ses, sc] = plan.dataset.plan.split("|"); createOuting(state.spots.find(s => s.id === sid), d, ses, sc); return; }
+  const mp = el.closest("[data-moonplay]");
+  if (mp) {
+    const label = mp.parentElement.closest(".cell, .moonrow")?.querySelector("[data-moonname]");
+    const end = +mp.dataset.moonplay;
+    Moon.playCycle(mp.querySelector("svg"), end, ph => { if (label) label.textContent = Sky.moonPhaseName(ph); });
+    return;
+  }
   if (el.closest("#refresh")) { loadWeather(true); toast("Refreshing forecast…"); return; }
   if (el.closest("#addSpot")) { state.picking = !state.picking; renderSpots(); return; }
   if (el.closest("#locate")) {

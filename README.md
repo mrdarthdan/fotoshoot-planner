@@ -2,6 +2,7 @@
 
 Desert landscape shoot planning: saved spots on a map, a go/no-go score for sunrise, sunset, blue hour and night sky at each spot, and planned outings with shot lists and packing lists. Data lives in Supabase (same project and accounts as Crowder Kitchen and Blog Plan), behind row-level security.
 
+- **Moon picture:** wherever the moon phase shows (the Outlook and each outing), a drawing shows how the moon should look that night, mirrored south of the equator. Tap it to play the lunar cycle; it lands on that night's phase. (`web/moon.js`)
 - **Web:** `web/` is the app as published on vPages (https://darthdan.vpages.site/shoot-planner/). Publish it there as is.
 - **iPhone:** the same files, wrapped with [Capacitor](https://capacitorjs.com/) and built by GitHub Actions.
 
